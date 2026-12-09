@@ -16,16 +16,9 @@ With Cargo:
 $ cargo install commr
 ```
 
-With pip (or `uv tool install commr` / `pipx install commr`), which
-installs the same compiled program; no Rust toolchain is needed on the
-platforms that have a prebuilt wheel:
-
-```
-$ pip install commr
-```
-
-Prebuilt binaries are also attached to each
-[GitHub release](https://github.com/kyclark/commr/releases).
+Or, without a Rust toolchain, download a prebuilt binary for Linux,
+macOS, or Windows from the
+[GitHub releases](https://github.com/kyclark/commr/releases).
 
 ```
 $ commr --help

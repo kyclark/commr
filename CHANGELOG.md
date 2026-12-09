@@ -4,8 +4,6 @@
 
 ### Added
 
-- Published on PyPI: `pip install commr` or `uv tool install commr`
-  installs the same compiled program, with no Rust toolchain needed.
 - Prebuilt binaries for Linux, macOS (Intel and Apple Silicon), and
   Windows are attached to each GitHub release.
 
