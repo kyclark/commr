@@ -5,14 +5,13 @@ edition = "2021"
 authors = [ "Ken Youens-Clark <kyclark@gmail.com>" ]
 readme = "README.md"
 description = "Rust version of comm"
-license-file = "LICENSE"
-homepage = "https://github.com/kyclark/commr"
+license = "MIT"
 repository = "https://github.com/kyclark/commr"
-categories = ["command-line-utilities"]
+categories = ["command-line-utilities", "text-processing"]
+keywords = ["comm", "compare", "sorted", "set"]
 
 [dependencies]
 anyhow = "1.0.79"
-cargo-release = "0.25.6"
 clap = { version = "4.5.1", features = ["derive"] }
 
 [dev-dependencies]
