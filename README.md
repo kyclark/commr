@@ -10,9 +10,22 @@ If you are familiar with databases, you might also consider these as types of _j
 
 ## Install
 
+With Cargo:
+
 ```
-cargo install commr
+$ cargo install commr
 ```
+
+With pip (or `uv tool install commr` / `pipx install commr`), which
+installs the same compiled program; no Rust toolchain is needed on the
+platforms that have a prebuilt wheel:
+
+```
+$ pip install commr
+```
+
+Prebuilt binaries are also attached to each
+[GitHub release](https://github.com/kyclark/commr/releases).
 
 ```
 $ commr --help

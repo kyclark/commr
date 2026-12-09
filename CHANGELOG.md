@@ -2,6 +2,13 @@
 
 ## [0.2.0] - 2026-12-09
 
+### Added
+
+- Published on PyPI: `pip install commr` or `uv tool install commr`
+  installs the same compiled program, with no Rust toolchain needed.
+- Prebuilt binaries for Linux, macOS (Intel and Apple Silicon), and
+  Windows are attached to each GitHub release.
+
 ### Fixed
 
 - `cargo install commr` failed on Rust 1.80 and later: 0.1.0 depended on

@@ -1,13 +1,22 @@
-# Publishes a release when a vX.Y.Z tag is pushed: checks the version,
-# runs CI, publishes to crates.io, then creates the GitHub release with
-# notes from CHANGELOG.md. Each step runs only if the ones before it
-# succeed, so a failed check or test publishes nothing. See RELEASING.md.
+# Publishes a release when a vX.Y.Z tag is pushed:
+#
+#   1. check that the tag matches Cargo.toml and CHANGELOG.md
+#   2. run CI (ci.yml) on Linux, macOS, and Windows
+#   3. build the PyPI wheels and sdist
+#   4. publish to crates.io and PyPI
+#   5. create the GitHub release (notes from CHANGELOG.md) and attach
+#      prebuilt binaries
+#
+# Each step runs only if the ones before it succeed, so a failed check,
+# test, or build publishes nothing. Running it by hand (workflow_dispatch)
+# stops after step 3, to check the wheels. See RELEASING.md.
 name: Release
 
 on:
   push:
     tags:
       - "v[0-9]*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,14 +27,82 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Tag matches Cargo.toml and CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/')
         run: .github/check-version.sh "${GITHUB_REF_NAME#v}"
 
   ci:
     needs: check-version
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  # PyPI wheels: each contains the compiled `commr` binary (maturin
+  # `bindings = "bin"`). Based on `maturin generate-ci github`.
+  wheels-linux:
     needs: ci
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [x86_64, aarch64]
+        manylinux: [auto, musllinux_1_2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-linux-${{ matrix.target }}-${{ matrix.manylinux }}
+          path: dist
+
+  wheels-macos:
+    needs: ci
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        target: [x86_64, aarch64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-macos-${{ matrix.target }}
+          path: dist
+
+  wheels-windows:
+    needs: ci
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: x64
+          args: --release --locked --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-windows-x64
+          path: dist
+
+  sdist:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-sdist
+          path: dist
+
+  publish-crates-io:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [wheels-linux, wheels-macos, wheels-windows, sdist]
     runs-on: ubuntu-latest
     # crates.io trusted publishing must list this repository, the
     # workflow file release.yml, and this environment.
@@ -45,8 +122,25 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
+  publish-pypi:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [wheels-linux, wheels-macos, wheels-windows, sdist]
+    runs-on: ubuntu-latest
+    # PyPI trusted publishing must list this repository, the workflow
+    # file release.yml, and this environment.
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
   github-release:
-    needs: publish
+    needs: [publish-crates-io, publish-pypi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,4 +152,34 @@ jobs:
           # Release notes come from the matching version heading in
           # CHANGELOG.md.
           changelog: CHANGELOG.md
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  binaries:
+    needs: github-release
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/upload-rust-binary-action@v1
+        with:
+          bin: commr
+          # Always set the target so macos-latest (ARM) builds the
+          # architecture named in the matrix.
+          target: ${{ matrix.target }}
+          # .tar.gz for Linux and macOS, .zip for Windows
+          tar: unix
+          zip: windows
+          locked: true
           token: ${{ secrets.GITHUB_TOKEN }}

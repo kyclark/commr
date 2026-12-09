@@ -43,8 +43,17 @@ commr matches `LC_ALL=C comm`, with one deliberate difference: `-1`,
 
 ## Releases
 
-Read `RELEASING.md` before changing the version, tags, or
-`.github/workflows/`. Pushing a `vX.Y.Z` tag publishes to crates.io
-through `release.yml`. Do not push tags or run `cargo publish` without
-the user's explicit go-ahead: crates.io never allows a version to be
-re-uploaded.
+Read `RELEASING.md` before changing the version, tags, `pyproject.toml`,
+or `.github/workflows/`. Key facts:
+
+- Pushing a `vX.Y.Z` tag runs `release.yml`, which publishes to
+  crates.io and PyPI and creates the GitHub release with binaries.
+  Commits to `main` publish nothing.
+- The PyPI package `commr` is this Rust binary packaged by maturin
+  (`bindings = "bin"`), not Python code. The version lives only in
+  `Cargo.toml`; `pyproject.toml` reads it. A release also needs a
+  matching `CHANGELOG.md` entry, or the workflow stops.
+- Do not push tags, run `cargo publish`, or upload to PyPI without the
+  user's explicit go-ahead: crates.io and PyPI never allow a version to
+  be re-uploaded.
+- Build wheels locally with `uvx maturin ...`, not a system maturin.
