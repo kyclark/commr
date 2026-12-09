@@ -1,6 +1,6 @@
 # commr
 
-Rust version of `comm`
+Rust version of `comm` that reverses the -123 flags
 
 ## Synopsis
 
