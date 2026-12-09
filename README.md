@@ -8,6 +8,12 @@ Rust version of `comm`
 These are set operations where the common lines are the _intersection_ of the two files and the unique lines are the _difference_.
 If you are familiar with databases, you might also consider these as types of _join_ operations.
 
+## Install
+
+```
+cargo install commr
+```
+
 ```
 $ commr --help
 Rust version of comm
@@ -87,7 +93,8 @@ $ commr - -
 Both input files cannot be STDIN ("-")
 ```
 
-Use the `-i|--insensitive` flag for case-insensitive comparisons:
+Use the `-i|--insensitive` flag for case-insensitive comparisons.
+Lines are printed as they are, not lowercased, and a common line is printed as it appears in file1:
 
 ```
 $ commr tests/inputs/file1.txt tests/inputs/file2.txt -i
@@ -106,14 +113,14 @@ b
 d
 ```
 
-Use `-2` to see just the first column:
+Use `-2` to see just the second column:
 
 ```
 $ commr -2 tests/inputs/file1.txt tests/inputs/file2.txt
 B
 ```
 
-Use `-3` to see just the first column:
+Use `-3` to see just the third column:
 
 ```
 $ commr -3 tests/inputs/file1.txt tests/inputs/file2.txt
@@ -129,6 +136,34 @@ b
 |c
 d
 ```
+
+## Sorting
+
+Like `comm`, `commr` needs both inputs sorted, and it compares lines byte by byte.
+That is the order produced by `sort` in the C locale, not necessarily by plain `sort`, which in a locale such as `en_US.UTF-8` sorts `B` between `a` and `c`.
+Sort the inputs like so:
+
+```
+$ LC_ALL=C sort file1.txt > file1.sorted.txt
+```
+
+With `-i`, sort them ignoring case:
+
+```
+$ LC_ALL=C sort -f file1.txt > file1.sorted.txt
+```
+
+If an input is not sorted, `commr` stops with an error naming the file and line, rather than printing wrong results.
+Lines before that point have already been printed:
+
+```
+$ commr tests/inputs/file1.txt tests/inputs/cities2_upper.txt
+	SAN FRANCISCO
+tests/inputs/cities2_upper.txt: line 2 is not in sorted order; sort the input with `LC_ALL=C sort`
+```
+
+Repeated lines are paired one at a time, as in `comm`.
+Lines may end in `\n` or `\r\n` and need not be valid UTF-8.
 
 ## Rationale
 
