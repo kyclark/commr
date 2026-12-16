@@ -1,7 +1,7 @@
 # Publishes a release when a vX.Y.Z tag is pushed:
 #
 #   1. check that the tag matches Cargo.toml and CHANGELOG.md
-#   2. run CI (ci.yml) on Linux, macOS, and Windows
+#   2. run CI (ci.yml) on Linux and Windows
 #   3. publish to crates.io
 #   4. create the GitHub release (notes from CHANGELOG.md) and attach
 #      prebuilt binaries
@@ -26,9 +26,14 @@ jobs:
       - name: Tag matches Cargo.toml and CHANGELOG.md
         run: .github/check-version.sh "${GITHUB_REF_NAME#v}"
 
+  # macOS runners are often scarce, and a queued macOS job would hold up
+  # the release. macOS is still tested by CI on every push and pull
+  # request, and the macOS binaries are built after publishing.
   ci:
     needs: check-version
     uses: ./.github/workflows/ci.yml
+    with:
+      os: '["ubuntu-latest", "windows-latest"]'
 
   publish:
     needs: ci
@@ -75,9 +80,10 @@ jobs:
         include:
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
-          - target: x86_64-apple-darwin
-            os: macos-latest
+          # One macOS job builds both architectures, since macOS
+          # runners are often scarce.
           - target: aarch64-apple-darwin
+            also: x86_64-apple-darwin
             os: macos-latest
           - target: x86_64-pc-windows-msvc
             os: windows-latest
@@ -93,5 +99,17 @@ jobs:
           # .tar.gz for Linux and macOS, .zip for Windows
           tar: unix
           zip: windows
+          locked: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Add the second macOS architecture
+        if: matrix.also
+        run: rustup target add ${{ matrix.also }}
+      - name: Second macOS architecture
+        if: matrix.also
+        uses: taiki-e/upload-rust-binary-action@v1
+        with:
+          bin: commr
+          target: ${{ matrix.also }}
+          tar: unix
           locked: true
           token: ${{ secrets.GITHUB_TOKEN }}
